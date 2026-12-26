@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Sign in · Slate Bridge{% endblock %}
+{% block main %}
+<section class="narrow">
+  <h1>Sign in</h1>
+  <form method="post">
+    <label>Password <input type="password" name="password" autocomplete="current-password" required autofocus></label>
+    <button class="primary">Sign in</button>
+  </form>
+  <p class="hint">It is the <code>ADMIN_PASSWORD</code> from your compose file. If you set none, the container's log shows the one that was made.</p>
+</section>
+{% endblock %}

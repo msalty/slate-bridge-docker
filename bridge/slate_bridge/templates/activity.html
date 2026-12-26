@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "_macros.html" import token with context %}
+{% from "_macros.html" import change %}
+{% block title %}Activity · Slate Bridge{% endblock %}
+{% block main %}
+<section>
+  <div class="row"><h1>Activity</h1>
+  {% if entries %}<form method="post" action="{{ url_for('clear_activity') }}">{{ token() }}<button>Clear</button></form>{% endif %}</div>
+  {% for e in entries %}
+  <details {% if loop.first and e.changes %}open{% endif %}>
+    <summary><time>{{ e.date|when }}</time> <span>{{ e|summary }}</span> <span class="hint">{{ e.triggers|triggers }}</span></summary>
+    {% if e.changes %}<ul class="changes">{% for c in e.changes %}<li>{{ change(c) }}</li>{% endfor %}</ul>{% endif %}
+    {% if e.problems %}<ul>{% for p in e.problems %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+  </details>
+  {% else %}<p class="hint">Nothing has run yet.</p>{% endfor %}
+</section>
+{% endblock %}

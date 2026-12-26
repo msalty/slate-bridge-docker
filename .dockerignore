@@ -1,0 +1,6 @@
+*
+!engine/
+engine/.build/
+!bridge/requirements.txt
+!bridge/slate_bridge/
+**/__pycache__/

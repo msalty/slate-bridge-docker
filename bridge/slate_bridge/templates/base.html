@@ -1,0 +1,28 @@
+{% from "_macros.html" import token with context %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Slate Bridge{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <a class="brand" href="{{ url_for('home') }}">Slate Bridge</a>
+  {% if signed_in %}
+  <nav>
+    {% for page, label in (('home', 'Status'), ('activity', 'Activity'), ('settings', 'Settings')) %}
+    <a href="{{ url_for(page) }}" {% if request.endpoint == page %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+    <form method="post" action="{{ url_for('logout') }}">{{ token() }}<button class="link">Sign out</button></form>
+  </nav>
+  {% endif %}
+</header>
+<main>
+{% for kind, text in get_flashed_messages(with_categories=true) %}<p class="flash {{ kind }}" role="status">{{ text }}</p>{% endfor %}
+{% block main %}{% endblock %}
+</main>
+<footer>Version {{ version }}</footer>
+</body>
+</html>
