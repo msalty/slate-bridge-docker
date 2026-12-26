@@ -1,0 +1,6 @@
+{% macro token() %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endmacro %}
+{% macro change(c) %}
+<span class="kind {{ c.kind }}">{{ c.kind }}</span>
+<span class="note" title="{{ c.path }}">{{ c.path|note_name }}</span>
+<span class="path">{{ c.path }}{% if c.detail %} ({{ 'from ' if c.kind == 'moved' }}{{ c.detail }}){% endif %}</span>
+{% endmacro %}

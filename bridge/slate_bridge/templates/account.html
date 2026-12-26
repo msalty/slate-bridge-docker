@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_macros.html" import token with context %}
+{% block title %}{{ a.folder }} · Slate Bridge{% endblock %}
+{% block main %}
+<section>
+  <h1>{{ a.folder }}</h1>
+  <p class="hint">{{ types[a.type] }}{% if a.username %} · {{ a.username }}{% endif %} · <code>source: {{ a.id }}</code></p>
+  {% for t in trouble %}<p class="flash error">{{ t }}</p>{% endfor %}
+  <form method="post">{{ token() }}
+    {% for kind, label in (('calendars', 'Calendars'), ('contacts', 'Contacts')) %}
+    {% set f = found[kind] %}
+    {% if f is not none and (f.present or f.gone) %}
+    <fieldset><legend>{{ label }}</legend>
+      <input type="hidden" name="has_{{ kind }}" value="1">
+      {% for c in f.present %}<label class="tick"><input type="checkbox" name="{{ kind }}" value="{{ c.id }}" {% if c.id in (a[kind] or []) %}checked{% endif %}> {{ c.title }}{% if c.note %} <span class="hint">{{ c.note }}</span>{% endif %}</label>{% endfor %}
+      {% for id in f.gone %}<label class="tick"><input type="checkbox" name="{{ kind }}" value="{{ id }}" checked> <span class="gone">Missing: {{ id }}</span></label>{% endfor %}
+      {% if f.gone %}<p class="hint">Nothing in this account is updated while a chosen one is missing. Untick it if it is gone for good.</p>{% endif %}
+    </fieldset>
+    {% endif %}
+    {% endfor %}
+    <p class="hint">Unticking one deletes its files from the vault at the next sync, except any you edited.</p>
+    <label>Folder <input name="folder" value="{{ a.folder }}" required><span class="hint">Files already written stay where they are.</span></label>
+    <label>Your email addresses <input name="addresses" value="{{ a.addresses|join(' ') }}" autocomplete="off"><span class="hint">Besides the account's own. You are left out of attendee lists by these.</span></label>
+    <button class="primary">Save and sync</button>
+  </form>
+</section>
+<section>
+  <h2>Sign-in</h2>
+  <form method="post" action="{{ url_for('sign_in_again', id=a.id) }}">{{ token() }}
+    {% if a.type in ('google', 'microsoft') %}<button>Sign in again</button>
+    {% elif a.type == 'feed' %}<label>New address <input name="url" autocomplete="off" required></label><button>Save</button>
+    {% else %}<label>New password <input type="password" name="password" autocomplete="new-password" required></label><button>Save</button>{% endif %}
+  </form>
+</section>
+<section>
+  <h2>Remove account</h2>
+  <form method="post" action="{{ url_for('remove', id=a.id) }}">{{ token() }}
+    <label class="tick"><input type="radio" name="files" value="keep" checked> Keep its files in the vault</label>
+    <label class="tick"><input type="radio" name="files" value="delete"> Delete its files, except any you edited</label>
+    <button class="danger">Remove account</button>
+  </form>
+</section>
+{% endblock %}
