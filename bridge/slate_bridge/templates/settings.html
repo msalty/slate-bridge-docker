@@ -1,27 +1,34 @@
 {% extends "base.html" %}
 {% from "_macros.html" import token with context %}
 {% block title %}Settings · Slate Bridge{% endblock %}
+{% block width %}narrow{% endblock %}
 {% block main %}
-<section>
-  <h1>Settings</h1>
-  <form method="post">{{ token() }}
-    {% if many %}<label>Vault folder on the server <input name="folder" value="{{ folder }}" autocomplete="off">
-      <span class="hint">The same as in Slate's Settings → Sync, such as Work. Leave it empty if it is empty there. Choose it before you add an account.</span></label>{% endif %}
-    <label>Home time zone <input name="homeZone" list="zones" value="{{ s.homeZone }}" required>
-      <span class="hint">Meetings held in any other zone say so. Set it once: changing it can rewrite many meetings.</span></label>
+<h1>Settings</h1>
+<form method="post">{{ token() }}
+  <div class="card stack">
+    {% if many %}<label><span>Vault folder on the server <small>· optional</small></span><input name="folder" value="{{ folder }}" autocomplete="off" spellcheck="false"></label>
+    <p class="hint">The same as in Slate's Settings → Sync, such as Work. Leave it empty if it is empty there. Choose it before you add an account.</p>{% endif %}
+    <label><span>Home time zone</span><input name="homeZone" list="zones" value="{{ s.homeZone }}" required></label>
     <datalist id="zones">{% for z in zones %}<option value="{{ z }}">{% endfor %}</datalist>
+    <p class="hint">Meetings held in any other zone say so. Set it once: changing it can rewrite many meetings.</p>
+  </div>
+  <div class="section-title">What to include</div>
+  <div class="card stack">
     <div class="pair">
-      <label>Months back <input type="number" name="monthsBack" min="0" max="24" value="{{ s.monthsBack }}" required></label>
-      <label>Months ahead <input type="number" name="monthsAhead" min="1" max="24" value="{{ s.monthsAhead }}" required></label>
+      <label><span>Months back</span><input type="number" name="monthsBack" min="0" max="24" value="{{ s.monthsBack }}" required></label>
+      <label><span>Months ahead</span><input type="number" name="monthsAhead" min="1" max="24" value="{{ s.monthsAhead }}" required></label>
     </div>
-    <label>Longest attendee list <input type="number" name="attendeeCap" min="0" max="500" value="{{ s.attendeeCap }}" required>
-      <span class="hint">A meeting with more people than this says how many, and lists nobody.</span></label>
+    <label><span>Longest attendee list</span><input type="number" name="attendeeCap" min="0" max="500" value="{{ s.attendeeCap }}" required></label>
+    <p class="hint">A meeting with more people than this says how many, and lists nobody.</p>
+  </div>
+  <div class="section-title">Timing</div>
+  <div class="card stack">
     <div class="pair">
-      <label>Sync every (minutes) <input type="number" name="syncMinutes" min="5" max="1440" value="{{ s.syncMinutes }}" required></label>
-      <label>Look for changes every (minutes) <input type="number" name="checkMinutes" min="0" max="1440" value="{{ s.checkMinutes }}" required>
-        <span class="hint">A small question to each server. 0 turns it off.</span></label>
+      <label><span>Sync every <small>· minutes</small></span><input type="number" name="syncMinutes" min="5" max="1440" value="{{ s.syncMinutes }}" required></label>
+      <label><span>Look for changes every <small>· minutes</small></span><input type="number" name="checkMinutes" min="0" max="1440" value="{{ s.checkMinutes }}" required></label>
     </div>
-    <button class="primary">Save</button>
-  </form>
-</section>
+    <p class="hint">Looking for changes is a small question to each server. 0 turns it off.</p>
+  </div>
+  <div class="actions-row"><button class="btn primary">Save</button></div>
+</form>
 {% endblock %}

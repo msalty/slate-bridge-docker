@@ -1,16 +1,17 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_macros.html" import password %}
 {% block title %}Sign in · Slate Bridge{% endblock %}
-{% block main %}
-<section class="narrow">
-  <h1>Sign in</h1>
-  <form method="post">
-    {% if many %}<label>Name <input name="name" value="{{ name or '' }}" autocomplete="username" autocapitalize="none" spellcheck="false" required {% if not name %}autofocus{% endif %}></label>
-    <input type="hidden" name="zone">{% endif %}
-    <label>Password <input type="password" name="password" autocomplete="current-password" required {% if name or not many %}autofocus{% endif %}></label>
-    <button class="primary">Sign in</button>
-  </form>
-  {% if many %}<p class="hint">Your name and password are the ones you use in Slate. To manage this server, sign in as <code>admin</code>.</p>
-  <script nonce="{{ nonce }}">document.querySelector('[name=zone]').value = Intl.DateTimeFormat().resolvedOptions().timeZone || '';</script>
-  {% else %}<p class="hint">It is the <code>ADMIN_PASSWORD</code> from your compose file. If you set none, the container's log shows the one that was made.</p>{% endif %}
-</section>
+{% block card %}
+<h1>Sign in</h1>
+<p class="lede">Your calendars and contacts, in your vault.</p>
+{% for kind, text in get_flashed_messages(with_categories=true) %}<p class="auth-message" role="alert">{{ icon('alert') }}<span>{{ text }}</span></p>{% endfor %}
+<form method="post" class="stack">
+  {% if many %}<label><span>User name</span><input name="name" value="{{ name or '' }}" required maxlength="32" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"{% if not name %} autofocus{% endif %}></label>
+  <input type="hidden" name="zone">{% endif %}
+  <label><span>Password</span>{{ password('password', 'current-password', name or not many) }}</label>
+  <button class="btn primary wide">Sign in</button>
+</form>
+{% if many %}<p class="auth-other">Use your Slate name and password. To manage this server, sign in as <b>admin</b>.</p>
+{% else %}<p class="auth-other">It is the <code>ADMIN_PASSWORD</code> from your compose file. If you set none, the container's log shows the one that was made.</p>{% endif %}
 {% endblock %}
