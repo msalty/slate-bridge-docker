@@ -42,7 +42,7 @@
       {% if not a.ready %}<span class="kind deleted">choose what to include</span>{% endif %}</a></li>
     {% endfor %}
   </ul>
-  {% else %}<p class="hint">Add an account to bring its calendars and contacts into your vault.</p>{% endif %}
+  {% else %}<p class="hint">Add an account to bring its calendars and contacts into your vault.{% if many %} If Slate syncs only one folder of your vault, choose it in <a href="{{ url_for('settings') }}">Settings</a> first.{% endif %}</p>{% endif %}
 </section>
 
 {% if recent %}

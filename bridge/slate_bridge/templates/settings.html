@@ -5,6 +5,8 @@
 <section>
   <h1>Settings</h1>
   <form method="post">{{ token() }}
+    {% if many %}<label>Vault folder on the server <input name="folder" value="{{ folder }}" autocomplete="off">
+      <span class="hint">The same as in Slate's Settings → Sync, such as Work. Leave it empty if it is empty there. Choose it before you add an account.</span></label>{% endif %}
     <label>Home time zone <input name="homeZone" list="zones" value="{{ s.homeZone }}" required>
       <span class="hint">Meetings held in any other zone say so. Set it once: changing it can rewrite many meetings.</span></label>
     <datalist id="zones">{% for z in zones %}<option value="{{ z }}">{% endfor %}</datalist>
