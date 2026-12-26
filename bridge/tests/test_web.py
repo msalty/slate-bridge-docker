@@ -6,6 +6,7 @@ from slate_bridge import dav, google
 from slate_bridge.bridge import Bridge
 from slate_bridge.common import Collection, ReadError
 from slate_bridge.config import Config, hash_password
+from slate_bridge.people import One
 from slate_bridge.web import create_app
 
 PASSWORD = "correct horse battery"
@@ -18,7 +19,7 @@ def site(tmp_path, monkeypatch):
     bridge = Bridge(config, tmp_path / "vault", need_mount=False)
     asked = []
     monkeypatch.setattr(bridge, "sync_soon", lambda *a, **k: asked.append((a, k)))
-    app = create_app(config, bridge, hash_password(PASSWORD), "cli-token")
+    app = create_app(One(config, bridge), hash_password(PASSWORD), "cli-token")
     c = app.test_client()
     c.config, c.bridge, c.asked = config, bridge, asked
 

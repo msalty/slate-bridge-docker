@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_macros.html" import token with context %}
+{% block title %}People · Slate Bridge{% endblock %}
+{% block main %}
+<section>
+  <h1>People</h1>
+  <p class="hint">Everyone with a vault in Slate can sign in here with their Slate name and password, and set up their own accounts. They show here once they have. Which calendars and contacts they have stays with them.</p>
+  {% if rows %}
+  <ul class="list people">
+    {% for p in rows %}
+    <li><strong>{{ p.name }}</strong>
+      <span class="hint">{{ p.accounts }} account{{ 's' if p.accounts != 1 }} ·
+        {% if p.vault != 'ours' %}not syncing{% elif p.blocked %}not syncing: {{ p.name }}'s Status page says why{% elif p.last.date %}synced {{ p.last.date|ago }}{% if p.last.problems %} · {{ p.last.problems|length }} to look at{% endif %}{% else %}not synced yet{% endif %}</span>
+      {% if p.vault == 'missing' %}<p>{{ p.name }} has no vault in Slate now. If they are gone for good, remove their setup.</p>
+      {% elif p.vault == 'stranger' %}<p>{{ p.name }}'s vault is not the one these accounts were set up for: it was removed and made again, or restored. If {{ p.name }} is still the same person, keep their accounts. If not, remove them, or the first person's calendars go into the second one's vault.</p>
+      <form method="post" action="{{ url_for('change_person', name=p.name, what='keep') }}">{{ token() }}<button>Same person: keep</button></form>{% endif %}
+      <details><summary>Remove…</summary>
+        <p class="hint">Their accounts, sign-ins and settings here are deleted. Files already in their vault stay, and if {{ p.name }} sets up again, those have to be deleted first.</p>
+        <form method="post" action="{{ url_for('change_person', name=p.name, what='remove') }}">{{ token() }}<button class="danger">Remove {{ p.name }}'s setup</button></form></details></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p>Nobody has signed in yet.</p>{% endif %}
+</section>
+{% endblock %}

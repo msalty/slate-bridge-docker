@@ -19,6 +19,7 @@ import requests
 from . import VERSION, engine
 from .bridge import Bridge
 from .config import Config, ConfigError, from_env, hash_password, write_private
+from .people import Everyone, One, Slate
 
 STATE = Path(os.environ.get("SLATE_BRIDGE_STATE", "/state"))
 VAULT = Path(os.environ.get("SLATE_BRIDGE_VAULT", "/vault"))
@@ -35,29 +36,33 @@ def serve() -> None:
     try:
         STATE.mkdir(parents=True, exist_ok=True)
         STATE.chmod(0o700)  # it names people and holds sign-ins
-        config = Config(STATE)
+        need_mount = os.environ.get("SLATE_BRIDGE_NEED_MOUNT", "yes") != "no"
+        if slate := os.environ.get("SLATE_SERVER"):
+            people = Everyone(STATE, VAULT, Slate(slate), need_mount)
+        else:
+            config = Config(STATE)
+            people = One(config, Bridge(config, VAULT, need_mount))
         password = admin_password(log)
     except (ConfigError, PermissionError) as e:
         sys.exit(f"slate-bridge: {e}")
     token = secrets.token_urlsafe(32)
     write_private(STATE / "cli.token", token)
-    for stray in (STATE / "tmp").glob("*.json"):  # from a container that was killed
+    for stray in STATE.rglob("tmp/*.json"):  # from a container that was killed
         stray.unlink()
 
     from waitress import create_server
 
     from .web import create_app
-    bridge = Bridge(config, VAULT, need_mount=os.environ.get("SLATE_BRIDGE_NEED_MOUNT", "yes") != "no")
-    app = create_app(config, bridge, password, token, int(os.environ.get("PUBLIC_PORT", PORT)))
+    app = create_app(people, password, token, int(os.environ.get("PUBLIC_PORT", PORT)))
     server = create_server(app, host="0.0.0.0", port=PORT, threads=8, ident=None)
 
     def stop(*_):
         # Off the main thread's stack, so a run that is writing can finish.
-        threading.Thread(target=lambda: (bridge.stop(), os._exit(0))).start()
+        threading.Thread(target=lambda: (people.stop(), os._exit(0))).start()
 
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
-    threading.Thread(target=bridge.loop, daemon=True, name="sync").start()
+    people.start()
     log.info("Slate Bridge %s is listening on port %d", VERSION, PORT)
     server.run()
 
@@ -105,6 +110,8 @@ def call(method: str, path: str, **kw) -> requests.Response:
                       timeout=900, **kw)
     except (OSError, requests.RequestException):
         sys.exit("slate-bridge: the bridge is not running here")
+    if r.status_code == 404:
+        sys.exit("slate-bridge: there is no such user or account; `slate-bridge status` lists them")
     if r.status_code != 200:
         sys.exit(f"slate-bridge: it answered {r.status_code}")
     return r
@@ -113,7 +120,7 @@ def call(method: str, path: str, **kw) -> requests.Response:
 def sync(args) -> int:
     if args.records:
         return sync_records(args)
-    result = call("POST", "/cli/sync", json={"confirm": args.confirm, "explain": args.explain,
+    result = call("POST", "/cli/sync", params={"user": args.user}, json={"confirm": args.confirm, "explain": args.explain,
                                              "accept": args.accept}).json()
     if "report" not in result:
         print(result.get("failure", "There are no accounts to sync yet."), file=sys.stderr)
@@ -145,7 +152,7 @@ def sync_records(args) -> int:
 
 
 def dump(args) -> int:
-    out = call("GET", f"/cli/dump/{args.account}/{args.kind}").json()
+    out = call("GET", f"/cli/dump/{args.account}/{args.kind}", params={"user": args.user}).json()
     if args.summary:
         for c in out:
             c["count"] = len(c.pop("records", []))
@@ -162,6 +169,7 @@ def main() -> None:
     sub.add_parser("health", help="whether the bridge is up")
     sub.add_parser("status", help="the last sync and the accounts, as JSON")
     s = sub.add_parser("sync", help="sync now and print the report")
+    s.add_argument("--user", default="", metavar="NAME", help="whose, beside Slate's container")
     s.add_argument("--explain", action="store_true", help="for each updated file, which keys changed (names only)")
     s.add_argument("--confirm", action="append", default=[], metavar="ACCOUNT",
                    help="delete ACCOUNT's files even though its read came back empty")
@@ -173,6 +181,7 @@ def main() -> None:
     d = sub.add_parser("dump", help="what an account holds, as JSON")
     d.add_argument("kind", choices=["calendars", "contacts"])
     d.add_argument("account", help="the account's id, from `status`")
+    d.add_argument("--user", default="", metavar="NAME", help="whose, beside Slate's container")
     d.add_argument("--summary", action="store_true", help="counts only")
     args = p.parse_args()
     if args.command == "serve":

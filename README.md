@@ -27,16 +27,24 @@ your accounts. It never changes a calendar or a contact.
 
 ## Start
 
+This is for one vault, in a folder on this machine. If you run Slate's own
+container, see [Beside Slate's own container](#beside-slates-own-container). On
+Umbrel, install it from
+[msalty-umbrel](https://github.com/msalty/msalty-umbrel).
+
+Save [`compose.yaml`](compose.yaml) in a folder of its own, and put a password
+of at least 12 characters in `admin-password.txt` beside it. In `compose.yaml`,
+set your vault folder, your time zone, and `PUID`/`PGID` to the vault's owner.
+Make sure the vault folder exists. Then:
+
 ```bash
-git clone https://github.com/msalty/slate-bridge-docker.git
+docker compose up -d
 ```
 
-In that folder, put a password of at least 12 characters in
-`admin-password.txt`. In `compose.yaml`, set your vault folder, your time zone,
-and `PUID`/`PGID` to the vault's owner. Make sure the vault folder exists. Then:
+To update it later:
 
 ```bash
-docker compose up -d --build
+docker compose pull && docker compose up -d
 ```
 
 Open <http://localhost:8787>, sign in, and choose **Add account**. Tick what to
@@ -54,8 +62,31 @@ in those folders first.
 
 ### Beside Slate's own container
 
-Give both the same `PUID` and `PGID`, and mount one person's folder:
-`./data/vault/alice:/vault`. Run one bridge per person.
+One bridge serves everyone who has a vault there.
+[`compose.slate.yaml`](compose.slate.yaml) runs the two together. What makes it
+so is `SLATE_SERVER`, with Slate's whole `/vault` mounted at `/vault` and the
+same `PUID` and `PGID`.
+
+- **People** sign in with their Slate name and password, which the bridge
+  checks by asking Slate. Each has their own accounts, settings and history,
+  and a sync into their own vault only. Nobody has to be added first.
+- **The admin** signs in as `admin` with the bridge's `ADMIN_PASSWORD`, and sees
+  who uses it and whether their sync works, but not which calendars or contacts
+  they have.
+- **Vault folders:** somebody whose Slate syncs a folder such as `Work` enters
+  it under Settings before adding an account.
+- **When a user is removed in Slate**, their sync stops. If the name is later
+  given to somebody else, the bridge refuses them until the admin has said
+  whether it is the same person, so nobody gets another person's calendars.
+- A password changed in Slate, or a user removed there, ends a sign-in here
+  within 12 hours. A removed user is shut out at once.
+
+Only let in people you trust with your network: whoever adds a CalDAV server or
+a calendar link has the bridge fetch that address from where it runs.
+
+A bridge that was set up for one person (`./data/vault/alice:/vault`) goes on
+working as it was. Its accounts do not carry over: to switch, remove them with
+*Delete its files*, then set it up as above.
 
 ## What it writes
 
@@ -134,19 +165,20 @@ The container itself takes:
 | --- | --- |
 | `ADMIN_PASSWORD_FILE`, `ADMIN_PASSWORD` | The admin page's password. With neither, one is made and shown once in the log |
 | `PUID`, `PGID` | Who the files belong to. Default `1000` |
-| `TZ` | Your home time zone, read the first time only. Default UTC |
+| `SLATE_SERVER` | Slate's container as the bridge reaches it, such as `http://slate:8080`. With it, `/vault` is Slate's and people sign in with their Slate passwords |
+| `TZ` | Your home time zone, read the first time only. Default UTC. Beside Slate, each person's is their browser's |
 | `SLATE_BRIDGE_KEY_FILE`, `SLATE_BRIDGE_KEY` | The key that encrypts stored sign-ins. Without it, one is made in `/state` |
 | `PUBLIC_PORT` | The port on the host, if it isn't 8787. Only Google's sign-in uses it |
 
 | Volume | Holds |
 | --- | --- |
-| `/vault` | Your vault |
+| `/vault` | Your vault, or Slate's, with a folder for each user |
 | `/state` | Settings, sign-ins, history, and the record of files written. Back it up: without it the bridge no longer knows its own files |
 
 ### What it keeps
 
 Passwords and sign-ins are encrypted in `/state/config.json`. The key is made
-in `/state/secret.key`, so somebody with the whole folder has both. To keep
+in `/state/secret.key` (beside Slate, in `/state/users/<name>/` for each person), so somebody with the whole folder has both. To keep
 them apart, give a key of your own (16 characters or more) as a Docker secret
 in `SLATE_BRIDGE_KEY_FILE`. The access asked for is read-only at Google and
 Microsoft. App passwords have no read-only kind, but the bridge only reads.
@@ -168,7 +200,8 @@ docker exec slate-bridge slate-bridge status
 docker exec slate-bridge slate-bridge dump calendars icloud --summary
 ```
 
-`slate-bridge --help` lists the rest.
+Beside Slate, `sync` and `dump` take `--user alice`. `slate-bridge --help` lists
+the rest.
 
 ## Differences from the Mac app
 

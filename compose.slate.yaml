@@ -1,0 +1,51 @@
+# Slate and Slate Bridge side by side, for everyone who has a vault in Slate.
+# People sign in to the bridge with their Slate name and password. Put a
+# password of at least 12 characters in admin-password.txt beside this file:
+# it is the admin's, for both.
+#
+#   docker compose -f compose.slate.yaml up -d
+#
+# Slate is at port 8080 and belongs behind an HTTPS proxy (see its own
+# docker/README.md). The bridge is at port 8787 and takes the same passwords,
+# so give it HTTPS too before you open it to a network you don't trust.
+
+services:
+  slate:
+    image: ghcr.io/msalty/slate:latest
+    container_name: slate
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      ADMIN_PASSWORD_FILE: /run/secrets/admin
+      PUID: "1000"
+      PGID: "1000"
+    secrets:
+      - admin
+    volumes:
+      - ./data/vault:/vault
+      - ./data/config:/config
+
+  slate-bridge:
+    image: ghcr.io/msalty/slate-bridge-server:latest
+    container_name: slate-bridge
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:8787"
+    environment:
+      # Where the bridge asks Slate whether a password is right. With it set,
+      # /vault is Slate's: one folder per user.
+      SLATE_SERVER: http://slate:8080
+      ADMIN_PASSWORD_FILE: /run/secrets/admin
+      # The same as Slate's.
+      PUID: "1000"
+      PGID: "1000"
+    secrets:
+      - admin
+    volumes:
+      - ./data/vault:/vault
+      - ./data/bridge:/state
+
+secrets:
+  admin:
+    file: ./admin-password.txt

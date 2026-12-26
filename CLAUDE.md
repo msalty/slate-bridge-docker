@@ -17,6 +17,9 @@ msalty/slate-bridge-mac, in a repository of its own. The file format is
 - The input JSON (`engine/Sources/slate-bridge-engine/main.swift` and
   `bridge/slate_bridge/engine.py`) is a contract: change both sides together
   and bump its `version`.
+- Beside Slate (`SLATE_SERVER`), nobody reaches another person's accounts,
+  settings or vault, and the admin sees counts only. In `web.py`, `config` and
+  `bridge` are the signed-in person's; `people.py` says whose vault is whose.
 - No names, titles or paths in the container's log.
 - Test with scratch vaults and test accounts, never the owner's.
 

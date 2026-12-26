@@ -1,4 +1,4 @@
-"""The admin page: accounts, what to include, settings, status, activity."""
+"""The pages: signing in, accounts, what to include, settings, status, activity."""
 
 from __future__ import annotations
 
@@ -11,12 +11,16 @@ from urllib.parse import parse_qs, urlsplit
 from zoneinfo import available_timezones
 
 from flask import Flask, Response, abort, flash, g, jsonify, redirect, render_template, request, session, url_for
+from werkzeug.local import LocalProxy
 
 from . import VERSION, dav, google, microsoft
-from .bridge import TRIGGERS, Blocked, Bridge, summary
+from .bridge import TRIGGERS, Blocked, summary
 from .common import UTC, ReadError, Window
-from .config import TYPES, Config, ConfigError, check_password
+from .config import TYPES, ConfigError, check_password
 from .engine import EngineError
+from .people import ADMIN, NAME, Everyone, One
+
+SESSION = 12 * 3600  # seconds; a password changed in Slate is asked for again by then
 
 
 class SignIns:
@@ -52,32 +56,76 @@ class SignIns:
             return self._all.pop(id, None)
 
 
-def create_app(config: Config, bridge: Bridge, password_hash: str, cli_token: str, public_port: int = 8787) -> Flask:
+class Guesses:
+    """Five wrong passwords for a name, and it waits a minute. Counted before
+    the answer is known, so guessing in parallel gains nothing."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._all: dict[str, list] = {}  # name → wrong ones, since when
+
+    def allow(self, name: str) -> bool:
+        with self._lock:
+            now = time.monotonic()
+            self._all = {k: v for k, v in self._all.items() if now - v[1] < 60}
+            count = self._all.setdefault(name, [0, now])
+            if count[0] >= 5:
+                return False
+            count[:] = count[0] + 1, now
+            return True
+
+    def right(self, name: str) -> None:
+        with self._lock:
+            self._all.pop(name, None)
+
+
+def create_app(people: One | Everyone, password_hash: str, cli_token: str, public_port: int = 8787) -> Flask:
     app = Flask(__name__)
+    many = people.slate is not None
+    # Whoever this request is for: `signed_in`, `cli_only` and Google's way
+    # back set g.person, and nothing else does.
+    config = LocalProxy(lambda: g.person.config)
+    bridge = LocalProxy(lambda: g.person.bridge)
     # A new key at each start: a restart signs everyone out, and nothing that
     # could forge a session is kept on disk.
     app.secret_key = secrets.token_bytes(32)
     app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", MAX_CONTENT_LENGTH=256 * 1024,
                       SESSION_COOKIE_NAME="slate_bridge")
     sign_ins = SignIns()
-    login_lock = threading.Lock()
-    failures = {"count": 0, "until": 0.0}
+    guesses = Guesses()
     loopback = f"http://127.0.0.1:{public_port}"
 
     # --- Who may do what
 
-    def signed_in(view):
+    def whoever() -> str | None:
+        """Who is signed in: a name in Slate, ADMIN, or "" for the one owner."""
+        who = session.get("who")
+        return who if who is not None and time.time() - session.get("at", 0) < SESSION else None
+
+    def allowed(view, admin: bool):
         @functools.wraps(view)
         def inner(*a, **kw):
-            if not session.get("in"):
+            who = whoever()
+            g.person = None if who is None or many and who == ADMIN else people.get(who)
+            if admin and who != ADMIN or not admin and not g.person:
                 if request.path.startswith("/api/"):
                     abort(401)
-                return redirect(url_for("login"))
+                return redirect(url_for("everyone" if who == ADMIN and many else "login"))
+            if many and not admin and g.person.bridge.whose() != "ours":
+                session.clear()
+                return render_template("message.html", text="Your vault here is gone or is not the one these accounts "
+                                       "were set up for. Ask whoever runs this server to look at Slate Bridge."), 403
             if request.method == "POST" and not secrets.compare_digest(
                     session.get("csrf", "").encode(), request.form.get("csrf", "").encode()):
                 abort(400, "This page was out of date. Go back, reload it and try again.")
             return view(*a, **kw)
         return inner
+
+    def signed_in(view):
+        return allowed(view, admin=False)
+
+    def admin_only(view):
+        return allowed(view, admin=True)
 
     def cli_only(view):
         @functools.wraps(view)
@@ -85,6 +133,9 @@ def create_app(config: Config, bridge: Bridge, password_hash: str, cli_token: st
             given = request.headers.get("Authorization", "").removeprefix("Bearer ")
             if not secrets.compare_digest(given.encode(), cli_token.encode()):
                 abort(401)
+            g.person = people.get(request.args.get("user", ""))
+            if not g.person and request.endpoint != "cli_status":
+                abort(404)
             return view(*a, **kw)
         return inner
 
@@ -106,7 +157,7 @@ def create_app(config: Config, bridge: Bridge, password_hash: str, cli_token: st
     @app.context_processor
     def shared():
         return {"csrf": session.get("csrf", ""), "version": VERSION, "types": TYPES, "nonce": g.get("nonce", ""),
-                "signed_in": bool(session.get("in"))}
+                "who": whoever(), "many": many, "admin": many and whoever() == ADMIN}
 
     @app.template_filter("when")
     def when(iso: str) -> str:
@@ -137,27 +188,30 @@ def create_app(config: Config, bridge: Bridge, password_hash: str, cli_token: st
 
     @app.route("/login", methods=["GET", "POST"])
     def login():
-        if request.method == "POST":
-            with login_lock:  # one guess at a time, slower as they go wrong
-                if time.monotonic() < failures["until"]:
-                    flash("Too many wrong passwords. Wait a minute and try again.", "error")
-                    return render_template("login.html"), 429
-                if check_password(request.form.get("password", ""), password_hash):
-                    failures.update(count=0, until=0.0)
-                    session.clear()
-                    session["in"], session["csrf"] = True, secrets.token_urlsafe(24)
-                    return redirect(url_for("home"))
-                failures["count"] += 1
-                if failures["count"] >= 5:
-                    failures.update(count=0, until=time.monotonic() + 60)
-            flash("That is not the password.", "error")
-            return render_template("login.html"), 401
-        return render_template("login.html")
+        if request.method == "GET":
+            return render_template("login.html")
+        name = request.form.get("name", "").strip().lower() if many else ADMIN
+        password = request.form.get("password", "")
+        if NAME.fullmatch(name):
+            if not guesses.allow(name):
+                flash("Too many wrong passwords. Wait a minute and try again.", "error")
+                return render_template("login.html", name=name), 429
+            right = check_password(password, password_hash) if name == ADMIN else people.slate.knows(name, password)
+            if right:
+                guesses.right(name)
+                if many and name != ADMIN:
+                    people.welcome(name, request.form.get("zone", ""))
+                session.clear()
+                session.update(who=name if many else "", at=time.time(), csrf=secrets.token_urlsafe(24))
+                return redirect(url_for("everyone" if many and name == ADMIN else "home"))
+        flash("That name and password don't match." if many else "That is not the password.", "error")
+        return render_template("login.html", name=name), 401
 
     @app.post("/logout")
-    @signed_in
     def logout():
-        session.clear()
+        if whoever() is not None and secrets.compare_digest(
+                session.get("csrf", "").encode(), request.form.get("csrf", "").encode()):
+            session.clear()
         return redirect(url_for("login"))
 
     @app.get("/healthz")
@@ -171,11 +225,39 @@ def create_app(config: Config, bridge: Bridge, password_hash: str, cli_token: st
         # Google's sign-in comes back here, at the loopback address.
         if "state" in request.args:
             return google_back(request.args.get("state", ""), request.args.get("code", ""))
-        if not session.get("in"):
-            return redirect(url_for("login"))
+        return status_page()
+
+    @signed_in
+    def status_page():
         recent = [(e["date"], c) for e in bridge.activity[:50] for c in e["changes"]][:8]
         return render_template("home.html", bridge=bridge, last=bridge.last, accounts=config.accounts, recent=recent,
                                names={a["id"]: a["folder"] for a in config.accounts})
+
+    # --- Everyone, for whoever runs the server
+
+    @app.get("/people")
+    @admin_only
+    def everyone():
+        if not many:
+            abort(404)
+        return render_template("people.html", rows=[
+            {"name": p.name, "accounts": len(p.config.accounts), "last": p.bridge.last, "vault": p.bridge.whose(),
+             "blocked": bool(p.bridge.blocked)} for p in people.all()])
+
+    @app.post("/people/<name>/<what>")
+    @admin_only
+    def change_person(name, what):
+        p = many and people.get(name)
+        if not p or what not in ("keep", "remove"):
+            abort(404)
+        if what == "keep":
+            if p.bridge.whose() != "stranger":
+                raise ConfigError(f"There is nothing to decide for {name}.")
+            p.bridge.keep()
+        else:
+            people.forget(name)
+        flash("Kept." if what == "keep" else f"{name}'s accounts and settings here were removed.", "info")
+        return redirect(url_for("everyone"))
 
     @app.get("/api/status")
     @signed_in
@@ -213,11 +295,14 @@ def create_app(config: Config, bridge: Bridge, password_hash: str, cli_token: st
     @signed_in
     def settings():
         if request.method == "POST":
+            if many and "folder" in request.form:
+                bridge.move(field("folder"))
             config.set_settings(request.form.to_dict())
             bridge.sync_soon("settings")
             flash("Saved.", "info")
             return redirect(url_for("settings"))
-        return render_template("settings.html", s=config.settings, zones=sorted(available_timezones()))
+        return render_template("settings.html", s=config.settings, zones=sorted(available_timezones()),
+                               folder=config.folder)
 
     # --- Accounts
 
@@ -345,7 +430,7 @@ def create_app(config: Config, bridge: Bridge, password_hash: str, cli_token: st
             raise ConfigError("The client ID is missing")
         flow = (google.SignIn(app_["clientId"], app_.get("secret", ""), loopback) if type == "google"
                 else microsoft.SignIn(app_["clientId"], app_.get("tenant", "")))
-        return redirect(url_for("sign_in", flow=sign_ins.add(flow, type=type, **about)))
+        return redirect(url_for("sign_in", flow=sign_ins.add(flow, type=type, person=g.person, **about)))
 
     def finish(s: dict, secret: dict) -> str:
         """The account's page once the sign-in went through."""
@@ -357,10 +442,15 @@ def create_app(config: Config, bridge: Bridge, password_hash: str, cli_token: st
         flash("Signed in.", "info")
         return url_for("account", id=id)
 
+    def mine(flow: str) -> dict | None:
+        """A sign-in under way, if this person began it."""
+        s = sign_ins.get(flow)
+        return s if s and s["person"] is g.person else None
+
     @app.get("/sign-in/<flow>")
     @signed_in
     def sign_in(flow):
-        s = sign_ins.get(flow)
+        s = mine(flow)
         if not s:
             raise ConfigError("That sign-in ran out. Start again.")
         return render_template("sign_in.html", id=flow, s=s, loopback=loopback)
@@ -371,17 +461,24 @@ def create_app(config: Config, bridge: Bridge, password_hash: str, cli_token: st
             return render_template("message.html", text="That sign-in ran out. Start again from Slate Bridge."), 400
         if not code:
             return render_template("message.html", text="Google did not give access. Start again to retry."), 400
+        g.person = s["person"]
+        here = whoever() == g.person.name
+        if many and not here:
+            # A link somebody else began must not tie this Google account to
+            # them: whoever began it brings the address back themselves.
+            return render_template("message.html", text="Almost done. Copy this page's whole address and paste it into "
+                                   "Slate Bridge, on the page where you began.")
         sign_ins.take(id)
         page = finish(s, s["flow"].finish(code))
         # At 127.0.0.1 the browser may not be signed in to this page.
-        return redirect(page) if session.get("in") else render_template(
+        return redirect(page) if here else render_template(
             "message.html", text="Signed in. Go back to Slate Bridge's page and open the account there.")
 
     @app.post("/sign-in/<flow>/paste")
     @signed_in
     def paste(flow):
         q = parse_qs(urlsplit(field("address")).query)
-        s = sign_ins.get(flow)
+        s = mine(flow)
         if not s or s["type"] != "google":
             raise ConfigError("That sign-in ran out. Start again.")
         if q.get("state", [""])[0] != s["flow"].state or not q.get("code"):
@@ -392,7 +489,7 @@ def create_app(config: Config, bridge: Bridge, password_hash: str, cli_token: st
     @app.post("/api/sign-in/<flow>")
     @signed_in
     def poll(flow):
-        s = sign_ins.get(flow)
+        s = mine(flow)
         if not s or s["type"] != "microsoft":
             return jsonify(error="That sign-in ran out. Start again.")
         try:
@@ -417,8 +514,10 @@ def create_app(config: Config, bridge: Bridge, password_hash: str, cli_token: st
     @app.get("/cli/status")
     @cli_only
     def cli_status():
-        return jsonify(last=bridge.last, blocked=str(bridge.blocked) if bridge.blocked else None,
-                       accounts=[{k: a[k] for k in ("id", "name", "type", "folder", "ready")} for a in config.accounts])
+        def of(p):
+            return {"last": p.bridge.last, "blocked": str(p.bridge.blocked) if p.bridge.blocked else None,
+                    "accounts": [{k: a[k] for k in ("id", "name", "type", "folder", "ready")} for a in p.config.accounts]}
+        return jsonify({"users": {p.name: of(p) for p in people.all()}} if many else of(g.person))
 
     @app.get("/cli/dump/<id>/<kind>")
     @cli_only

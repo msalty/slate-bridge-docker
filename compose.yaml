@@ -1,14 +1,14 @@
 # Slate Bridge. Put a password of at least 12 characters in
 # admin-password.txt beside this file, then:
 #
-#   docker compose up -d --build
+#   docker compose up -d
 #
-# and open http://localhost:8787.
+# and open http://localhost:8787. Beside Slate's own container, for everyone
+# who has a vault there, use compose.slate.yaml instead.
 
 services:
   slate-bridge:
-    build: .
-    image: slate-bridge
+    image: ghcr.io/msalty/slate-bridge-server:latest
     container_name: slate-bridge
     restart: unless-stopped
     ports:
@@ -26,8 +26,7 @@ services:
     secrets:
       - bridge_admin
     volumes:
-      # Your vault: the folder Slate opens or syncs. Beside Slate's own
-      # container it is one person's folder, such as ./data/vault/alice.
+      # Your vault: the folder Slate opens or syncs.
       - ./data/vault:/vault
       # Settings, sign-ins, and the record of every file written. Keep it.
       - ./data/bridge:/state

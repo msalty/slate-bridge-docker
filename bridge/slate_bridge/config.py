@@ -112,6 +112,17 @@ class Config:
     def home(self) -> ZoneInfo:
         return ZoneInfo(self.data["settings"]["homeZone"])
 
+    @property
+    def folder(self) -> str:
+        """The folder of the vault that is written into, when that is not the
+        whole of it."""
+        return self.data.get("folder", "")
+
+    def set_folder(self, folder: str) -> None:
+        with self._lock:
+            self.data["folder"] = folder
+            self._save()
+
     def set_settings(self, form: dict) -> None:
         limits = {"monthsBack": (0, 24), "monthsAhead": (1, 24), "attendeeCap": (0, 500),
                   "syncMinutes": (5, 1440), "checkMinutes": (0, 1440)}

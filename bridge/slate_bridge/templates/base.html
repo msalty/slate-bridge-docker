@@ -10,12 +10,12 @@
 <body>
 <header>
   <a class="brand" href="{{ url_for('home') }}">Slate Bridge</a>
-  {% if signed_in %}
+  {% if who is not none %}
   <nav>
-    {% for page, label in (('home', 'Status'), ('activity', 'Activity'), ('settings', 'Settings')) %}
+    {% for page, label in ((('everyone', 'People'),) if admin else (('home', 'Status'), ('activity', 'Activity'), ('settings', 'Settings'))) %}
     <a href="{{ url_for(page) }}" {% if request.endpoint == page %}aria-current="page"{% endif %}>{{ label }}</a>
     {% endfor %}
-    <form method="post" action="{{ url_for('logout') }}">{{ token() }}<button class="link">Sign out</button></form>
+    <form method="post" action="{{ url_for('logout') }}">{{ token() }}<button class="link">Sign out{% if who %} {{ who }}{% endif %}</button></form>
   </nav>
   {% endif %}
 </header>

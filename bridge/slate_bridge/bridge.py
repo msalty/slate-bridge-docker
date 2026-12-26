@@ -4,6 +4,7 @@ asked for during a run, one more runs after it."""
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -40,7 +41,7 @@ class Blocked(Exception):
 class Bridge:
     def __init__(self, config: Config, vault: Path, need_mount: bool = True):
         self.config = config
-        self.vault = vault
+        self.base = vault
         self.need_mount = need_mount
         self.manifest = config.state / "manifest.json"
         self.activity_path = config.state / "activity.json"
@@ -57,6 +58,19 @@ class Bridge:
         self._stop = False
         self._stamps: dict[tuple[str, str], str] = {}
         self._pool = ThreadPoolExecutor(8, thread_name_prefix="read")
+
+    @property
+    def vault(self) -> Path:
+        return self.base / self.config.folder
+
+    def entries(self) -> dict:
+        """What the engine has written, by account."""
+        if not self.manifest.exists():
+            return {}
+        return json.loads(self.manifest.read_text(encoding="utf-8")).get("entries", {})
+
+    def tick(self) -> None:
+        """Called at least once a minute."""
 
     def _load_activity(self) -> list[dict]:
         try:
@@ -85,6 +99,19 @@ class Bridge:
         # A run that is writing finishes; one still reading is let go.
         self._write_lock.acquire()
 
+    def finish(self) -> None:
+        """Stops for good, once the run under way has ended."""
+        self.stop()
+        self._write_lock.release()
+        self._run_lock.acquire()
+
+    @contextlib.contextmanager
+    def _writing(self):
+        with self._write_lock:
+            if self._stop:
+                raise Blocked("Slate Bridge is stopping.")
+            yield
+
     def loop(self) -> None:
         self.sync_soon("launch")
         next_sync = next_check = 0.0
@@ -96,6 +123,7 @@ class Bridge:
                     if (wait := due - time.monotonic()) <= 0:
                         break
                     self._wake.wait(min(wait, 60))
+                    self.tick()
                 if self._stop:
                     return
                 triggers = set(self._pending)
@@ -142,18 +170,21 @@ class Bridge:
 
     def check(self, accept: set[str] = frozenset()) -> None:
         """Whether the vault is there, ours to write, and the one written before."""
-        if not self.vault.is_dir():
-            raise Blocked(f"There is no vault folder at {self.vault}. Mount yours there.")
-        if self.need_mount and not os.path.ismount(self.vault):
-            raise Blocked(f"No folder is mounted at {self.vault}, so files would be lost with the container. "
+        self.check_root(self.vault)
+        self.check_vault(accept)
+
+    def check_root(self, root: Path) -> None:
+        if not root.is_dir():
+            raise Blocked(f"There is no vault folder at {root}. Mount yours there.")
+        if self.need_mount and not os.path.ismount(root):
+            raise Blocked(f"No folder is mounted at {root}, so files would be lost with the container. "
                           "Add your vault under volumes: in compose.yaml.")
+
+    def check_vault(self, accept: set[str]) -> None:
         if not os.access(self.vault, os.W_OK | os.X_OK):
             raise Blocked(f"The vault cannot be written by user {os.getuid()}:{os.getgid()}. "
                           "Set PUID and PGID to the owner of the vault folder.")
-        entries = {}
-        if self.manifest.exists():
-            entries = json.loads(self.manifest.read_text(encoding="utf-8")).get("entries", {})
-        written = sum(len(v) for v in entries.values())
+        written = sum(len(v) for v in self.entries().values())
         if written and "empty" not in accept and not any(p.name not in JUNK for p in self.vault.iterdir()):
             raise Blocked(f"The vault folder is empty, but {written} files were written to it before. "
                           "Check that the right folder is mounted. To write them all again, choose Continue.", "empty")
@@ -204,6 +235,8 @@ class Bridge:
     def sync(self, triggers: set[str], confirm: set[str] = frozenset(), accept: set[str] = frozenset(),
              explain: bool = False) -> dict:
         with self._run_lock:
+            if self._stop:
+                return {"problems": [], "changes": [], "failure": "Slate Bridge is stopping."}
             self.syncing = True
             try:
                 return self._sync(triggers, confirm, accept, explain)
@@ -225,7 +258,7 @@ class Bridge:
             # Taken before reading, so a change made during it is seen after.
             self._stamps = self._all_stamps() if s["checkMinutes"] else {}
             reads = list(self._pool.map(lambda a: self.read(a, window), accounts))
-            with self._write_lock:
+            with self._writing():
                 report = engine.run(self.vault, self.manifest, reads, home_zone=s["homeZone"],
                                     window_start=window.start.date().isoformat(), attendee_cap=s["attendeeCap"],
                                     confirmed=sorted(confirm), explain=explain)
@@ -250,7 +283,7 @@ class Bridge:
         with self._run_lock:
             if delete_files and self.manifest.exists():
                 self.check()
-                with self._write_lock:
+                with self._writing():
                     report = engine.run(self.vault, self.manifest, [
                         {"source": id, "folder": account["folder"], "events": [], "contacts": []}], confirmed=[id])
                 for c in report["changes"]:

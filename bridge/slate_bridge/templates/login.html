@@ -4,9 +4,13 @@
 <section class="narrow">
   <h1>Sign in</h1>
   <form method="post">
-    <label>Password <input type="password" name="password" autocomplete="current-password" required autofocus></label>
+    {% if many %}<label>Name <input name="name" value="{{ name or '' }}" autocomplete="username" autocapitalize="none" spellcheck="false" required {% if not name %}autofocus{% endif %}></label>
+    <input type="hidden" name="zone">{% endif %}
+    <label>Password <input type="password" name="password" autocomplete="current-password" required {% if name or not many %}autofocus{% endif %}></label>
     <button class="primary">Sign in</button>
   </form>
-  <p class="hint">It is the <code>ADMIN_PASSWORD</code> from your compose file. If you set none, the container's log shows the one that was made.</p>
+  {% if many %}<p class="hint">Your name and password are the ones you use in Slate. To manage this server, sign in as <code>admin</code>.</p>
+  <script nonce="{{ nonce }}">document.querySelector('[name=zone]').value = Intl.DateTimeFormat().resolvedOptions().timeZone || '';</script>
+  {% else %}<p class="hint">It is the <code>ADMIN_PASSWORD</code> from your compose file. If you set none, the container's log shows the one that was made.</p>{% endif %}
 </section>
 {% endblock %}
