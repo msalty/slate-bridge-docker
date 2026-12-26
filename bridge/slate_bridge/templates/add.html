@@ -1,44 +1,49 @@
 {% extends "base.html" %}
 {% from "_macros.html" import token with context %}
+{% from "_icons.html" import icon %}
+{% from "_macros.html" import back, badge_for, password %}
 {% block title %}Add account · Slate Bridge{% endblock %}
+{% block width %}{{ 'narrow' if type }}{% endblock %}
 {% block main %}
-<section>
 {% if not type %}
-  <h1>Add account</h1>
-  <ul class="list">
-    {% for key, label in types.items() %}<li><a href="{{ url_for('add', type=key) }}"><strong>{{ label }}</strong>
-      <span class="hint">{{ {'icloud': 'Calendars and contacts, with an app-specific password', 'fastmail': 'Calendars and contacts, with an app password',
-        'nextcloud': 'Calendars and contacts, with an app password', 'dav': 'Any other server',
-        'google': 'Calendars and contacts, with your own Google client ID', 'microsoft': 'Exchange, Microsoft 365 and Outlook.com, with your own app registration',
-        'feed': 'One calendar from a private or public link; no contacts'}[key] }}</span></a></li>{% endfor %}
-  </ul>
+{{ back(url_for('home'), 'Overview') }}
+<h1>Add account</h1>
+<div class="card rows">
+  {% for key, label in types.items() %}<a class="row" href="{{ url_for('add', type=key) }}">{{ badge_for(key, label) }}<span class="who"><span class="name">{{ label }}</span>
+    <span class="meta">{{ {'icloud': 'Calendars and contacts, with an app-specific password', 'fastmail': 'Calendars and contacts, with an app password',
+      'nextcloud': 'Calendars and contacts, with an app password', 'dav': 'Any other server',
+      'google': 'Calendars and contacts, with your own Google client ID', 'microsoft': 'Exchange, Microsoft 365 and Outlook.com, with your own app registration',
+      'feed': 'One calendar from a private or public link; no contacts'}[key] }}</span></span>{{ icon('chevron') }}</a>
+  {% endfor %}
+</div>
 {% else %}
-  <h1>{{ types[type] }}</h1>
-  {% if type == 'icloud' %}<p>Make an app-specific password at <a href="https://account.apple.com" target="_blank" rel="noreferrer">account.apple.com</a> → Sign-In and Security → App-Specific Passwords. Your Apple password itself doesn't work here.</p>
-  {% elif type == 'fastmail' %}<p>Make an app password in Fastmail → Settings → Privacy &amp; Security → App passwords, with access to calendars and contacts (CalDAV and CardDAV).</p>
-  {% elif type == 'nextcloud' %}<p>Make an app password in Nextcloud → Settings → Security → Devices &amp; sessions.</p>
-  {% elif type == 'google' %}<p>Google needs a client of your own, made once. The <em>Google</em> part of the README has each step: enable the Calendar and People APIs, then create an OAuth client of type <strong>Desktop app</strong>.</p>
-  {% elif type == 'microsoft' %}<p>Microsoft needs an app registration of your own, made once. The <em>Microsoft</em> part of the README has each step: allow public client flows, and add Calendars.Read and Contacts.Read.</p>
-  {% elif type == 'feed' %}<p>In Google Calendar: the calendar's settings → <em>Secret address in iCal format</em>. In Outlook: Settings → Calendar → Shared calendars → Publish. Anyone with such a link can read the calendar, so it is stored encrypted. Google can take hours to show a change in it.</p>{% endif %}
-  <form method="post">{{ token() }}
-    <label>Name <input name="name" value="{{ '' if type in ('dav', 'feed') else types[type]|replace(' / Outlook', '') }}" required>
-      <span class="hint">The folder its files go in. Every file is marked with it too, and that mark can't be changed later.</span></label>
-    {% if type in ('nextcloud', 'dav') %}
-    <label>Server address <input type="url" name="url" placeholder="https://" required></label>{% endif %}
-    {% if type == 'dav' %}<label>Contacts address <input type="url" name="contactsUrl" placeholder="The same server"><span class="hint">Only if contacts are on another server.</span></label>{% endif %}
-    {% if type in ('icloud', 'fastmail', 'nextcloud', 'dav') %}
-    <label>{{ 'Apple Account email' if type == 'icloud' else 'User name' }} <input name="username" autocomplete="off" required></label>
-    <label>{{ 'Password' if type == 'dav' else 'App password' }} <input type="password" name="password" autocomplete="new-password" required></label>{% endif %}
-    {% if type == 'feed' %}<label>Address <input name="url" placeholder="https://… or webcal://…" autocomplete="off" required></label>{% endif %}
-    {% if type not in ('google', 'microsoft') %}
-    <label>Your email addresses <input name="addresses" autocomplete="off"><span class="hint">Optional, separated by spaces. You are left out of attendee lists by these.</span></label>
-    {% else %}
-    <label>Client ID <input name="clientId" value="{{ app.clientId if app }}" autocomplete="off" required></label>
-    {% if type == 'google' %}<label>Client secret <input type="password" name="clientSecret" autocomplete="off" required></label>
-    {% else %}<label>Tenant <input name="tenant" value="{{ (app.tenant if app) or '' }}" placeholder="common" autocomplete="off"><span class="hint">Leave empty unless your organization's app is for its own accounts only.</span></label>{% endif %}
-    {% endif %}
-    <button class="primary">{{ 'Continue' if type in ('google', 'microsoft') else 'Add account' }}</button>
-  </form>
+{{ back(url_for('choose_type'), 'Add account') }}
+<h1>{{ types[type] }}</h1>
+  {% if type == 'icloud' %}<p class="lede">Make an app-specific password at <a href="https://account.apple.com" target="_blank" rel="noreferrer">account.apple.com</a> → Sign-In and Security → App-Specific Passwords. Your Apple password itself doesn't work here.</p>
+  {% elif type == 'fastmail' %}<p class="lede">Make an app password in Fastmail → Settings → Privacy &amp; Security → App passwords, with access to calendars and contacts (CalDAV and CardDAV).</p>
+  {% elif type == 'nextcloud' %}<p class="lede">Make an app password in Nextcloud → Settings → Security → Devices &amp; sessions.</p>
+  {% elif type == 'google' %}<p class="lede">Google needs a client of your own, made once. <a href="https://github.com/msalty/slate-bridge-docker#google" target="_blank" rel="noreferrer">The steps</a>, in short: enable the Calendar and People APIs, then create an OAuth client of type <strong>Desktop app</strong>.</p>
+  {% elif type == 'microsoft' %}<p class="lede">Microsoft needs an app registration of your own, made once. <a href="https://github.com/msalty/slate-bridge-docker#microsoft" target="_blank" rel="noreferrer">The steps</a>, in short: allow public client flows, and add Calendars.Read and Contacts.Read.</p>
+  {% elif type == 'feed' %}<p class="lede">In Google Calendar: the calendar's settings → <em>Secret address in iCal format</em>. In Outlook: Settings → Calendar → Shared calendars → Publish. Anyone with such a link can read the calendar, so it is stored encrypted. Google can take hours to show a change in it.</p>{% endif %}
+<form method="post" class="card stack">{{ token() }}
+  <label><span>Name</span><input name="name" value="{{ '' if type in ('dav', 'feed') else types[type]|replace(' / Outlook', '') }}" required></label>
+  <p class="hint">The folder its files go in. Every file is marked with it too, and that mark can't be changed later.</p>
+  {% if type in ('nextcloud', 'dav') %}<label><span>Server address</span><input type="url" name="url" placeholder="https://" required></label>{% endif %}
+  {% if type == 'dav' %}<label><span>Contacts address <small>· only if contacts are on another server</small></span><input type="url" name="contactsUrl" placeholder="The same server"></label>{% endif %}
+  {% if type in ('icloud', 'fastmail', 'nextcloud', 'dav') %}
+  <label><span>{{ 'Apple Account email' if type == 'icloud' else 'User name' }}</span><input name="username" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+  <label><span>{{ 'Password' if type == 'dav' else 'App password' }}</span>{{ password('password', 'new-password') }}</label>{% endif %}
+  {% if type == 'feed' %}<label><span>Address</span><input name="url" placeholder="https://… or webcal://…" autocomplete="off" required></label>{% endif %}
+  {% if type not in ('google', 'microsoft') %}
+  <label><span>Your email addresses <small>· optional, separated by spaces</small></span><input name="addresses" autocomplete="off"></label>
+  <p class="hint">You are left out of attendee lists by these.</p>
+  {% else %}
+  <label><span>Client ID</span><input name="clientId" value="{{ app.clientId if app }}" autocomplete="off" spellcheck="false" required></label>
+  {% if type == 'google' %}<label><span>Client secret</span>{{ password('clientSecret', 'off') }}</label>
+  {% else %}<label><span>Tenant <small>· optional</small></span><input name="tenant" value="{{ (app.tenant if app) or '' }}" placeholder="common" autocomplete="off"></label>
+  <p class="hint">Leave empty unless your organization's app is for its own accounts only.</p>{% endif %}
+  {% endif %}
+  <div class="actions-row"><button class="btn primary">{{ 'Continue' if type in ('google', 'microsoft') else 'Add account' }}</button><a class="btn" href="{{ url_for('home') }}">Cancel</a></div>
+</form>
 {% endif %}
-</section>
 {% endblock %}

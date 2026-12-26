@@ -51,7 +51,7 @@ Open <http://localhost:8787>, sign in, and choose **Add account**. Tick what to
 include and press **Save and sync**. Everything starts ticked except birthdays,
 holidays and subscriptions.
 
-It then syncs at start, every 15 minutes, on **Sync Now**, and within about two
+It then syncs at start, every 15 minutes, on **Sync now**, and within about two
 minutes of a change to a calendar or contact.
 
 **Only one Slate Bridge may write a vault.** If the Mac app has been writing

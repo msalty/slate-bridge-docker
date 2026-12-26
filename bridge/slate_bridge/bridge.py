@@ -1,4 +1,4 @@
-"""When to sync and what a sync is: at start, every 15 minutes, on Sync Now,
+"""When to sync and what a sync is: at start, every 15 minutes, on Sync now,
 and soon after a calendar or an address book says it changed. One at a time;
 asked for during a run, one more runs after it."""
 
@@ -21,7 +21,7 @@ from .config import Config, write_private
 log = logging.getLogger("slate-bridge")
 
 TRIGGERS = {"launch": "Started", "timer": "On schedule", "calendars": "Calendars changed",
-            "contacts": "Contacts changed", "manual": "Sync Now", "settings": "Settings changed",
+            "contacts": "Contacts changed", "manual": "Sync now", "settings": "Settings changed",
             "confirmed": "Deletions confirmed", "removed": "Account removed"}
 KEEP = 300
 CALENDAR_ROOT = ".backstage/calendar"

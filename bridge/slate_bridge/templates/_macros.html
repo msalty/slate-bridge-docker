@@ -1,6 +1,9 @@
+{% from "_icons.html" import icon %}
 {% macro token() %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endmacro %}
-{% macro change(c) %}
-<span class="kind {{ c.kind }}">{{ c.kind }}</span>
-<span class="note" title="{{ c.path }}">{{ c.path|note_name }}</span>
-<span class="path">{{ c.path }}{% if c.detail %} ({{ 'from ' if c.kind == 'moved' }}{{ c.detail }}){% endif %}</span>
-{% endmacro %}
+{% macro count(n, one) %}{{ n }} {{ one }}{{ 's' if n != 1 }}{% endmacro %}
+{% macro dot() %}<span class="dot">·</span>{% endmacro %}
+{% macro avatar(name) %}<span class="avatar" aria-hidden="true">{{ name[:1]|upper }}</span>{% endmacro %}
+{% macro badge_for(type, label) %}{% if type in ('feed', 'dav') %}<span class="avatar" aria-hidden="true">{{ icon('link' if type == 'feed' else 'server') }}</span>{% else %}{{ avatar(label) }}{% endif %}{% endmacro %}
+{% macro back(url, label) %}<a class="back" href="{{ url }}">{{ icon('chevron') }}{{ label }}</a>{% endmacro %}
+{% macro password(name, autocomplete, focus=false) %}<span class="pw"><input name="{{ name }}" type="password" required autocomplete="{{ autocomplete }}" spellcheck="false" autocapitalize="none"{% if focus %} autofocus{% endif %}><button type="button" class="btn small quiet reveal" data-reveal hidden><span>Show</span></button></span>{% endmacro %}
+{% macro change(c, when='') %}<li><span class="tag {{ c.kind }}">{{ c.kind }}</span><span class="who"><b>{{ c.path|note_name }}</b><span class="meta">{{ c.path }}{% if c.detail %} ({{ 'from ' if c.kind == 'moved' }}{{ c.detail }}){% endif %}</span></span>{% if when %}<time>{{ when }}</time>{% endif %}</li>{% endmacro %}

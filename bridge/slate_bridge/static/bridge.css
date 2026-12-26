@@ -1,0 +1,56 @@
+/* What the bridge has and Slate's admin does not. The look is slate.css's. */
+
+.notice { margin: 0 0 16px; padding: 12px 14px; border-radius: var(--radius); background: var(--accent-soft); border: 1px solid var(--accent-ring); font-size: 14px; }
+.notice.error { background: var(--danger-soft); border-color: transparent; }
+.page-head .btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.page-head form { margin: 0; }
+.section-title .btn { text-transform: none; letter-spacing: 0; }
+.stats { margin-bottom: 12px; }
+.tile .v.words { font-size: 21px; line-height: 39px; }
+@media (max-width: 760px) { .tile .v.words { font-size: 18px; line-height: 1.3; } }
+
+/* A button that shows the real one. */
+.sure { flex: none; text-align: right; }
+.sure summary { list-style: none; }
+.sure summary::-webkit-details-marker { display: none; }
+.sure[open] summary { margin-bottom: 8px; }
+.btn:disabled { opacity: 0.55; cursor: default; }
+.issues form { margin: 0; flex: none; }
+.issues li > span { overflow-wrap: anywhere; }
+main p a, main ol a:not(.btn) { color: var(--accent); }
+.hint a { color: inherit; }
+.version { margin: 40px 0 0; font-size: 13px; color: var(--text-faint); }
+.auth .version { text-align: center; margin-top: 20px; }
+
+/* Choosing calendars and address books, one under another. */
+.stack .ticks.options { gap: 8px; }
+.ticks .missing { color: var(--danger); overflow-wrap: anywhere; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.pair label { justify-content: flex-start; }
+
+/* What a sync did. */
+.changes { list-style: none; margin: 0; padding: 0; }
+.changes li { display: flex; align-items: flex-start; gap: 12px; padding: 9px 10px; }
+.changes li + li { border-top: 1px solid var(--border); }
+.changes .tag { flex: none; min-width: 66px; margin-top: 2px; text-align: center; }
+.changes .who { overflow-wrap: anywhere; }
+.changes .meta { display: block; }
+.changes b { font-weight: 600; }
+.changes time { flex: none; font-size: 13px; color: var(--text-faint); }
+.tag.created { background: var(--ok-soft); color: var(--ok); }
+.tag.deleted { background: var(--danger-soft); color: var(--danger); }
+.tag.updated, .tag.moved { background: var(--accent-soft); color: var(--accent); }
+.run + .run { border-top: 1px solid var(--border); }
+.run > summary { cursor: pointer; list-style: none; }
+.run > summary::-webkit-details-marker { display: none; }
+.run > summary svg { transition: transform var(--dur); }
+.run[open] > summary svg { transform: rotate(90deg); }
+.run .name { font-weight: 500; }
+.run-body { padding: 0 10px 10px; }
+.run-body ul:not(.changes) { margin: 0; padding: 4px 0 4px 28px; font-size: 14px; overflow-wrap: anywhere; }
+
+/* Signing in to Google and Microsoft. */
+.code { font: 600 30px/1.3 var(--font-mono); letter-spacing: 0.12em; user-select: all; -webkit-user-select: all; }
+.guide { margin: 0; padding-left: 20px; }
+.guide li + li { margin-top: 20px; }
+.guide .stack { margin-top: 12px; }

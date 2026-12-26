@@ -1,55 +1,48 @@
 {% extends "base.html" %}
 {% from "_macros.html" import token with context %}
-{% from "_macros.html" import change %}
+{% from "_icons.html" import icon %}
+{% from "_macros.html" import count, dot, badge_for, change %}
+{% block title %}Overview · Slate Bridge{% endblock %}
 {% block main %}
-<section>
-  <div class="row">
-    <div>
-      <h1>{% if bridge.syncing %}Syncing…{% elif last.date %}Synced {{ last.date|ago }}{% elif not accounts %}Not set up{% else %}Not synced yet{% endif %}</h1>
-      {% if last.date %}<p class="hint">{{ last.events }} events · {{ last.contacts }} contacts</p>{% endif %}
-    </div>
-    <form method="post" action="{{ url_for('sync') }}">{{ token() }}<button class="primary" {% if bridge.syncing %}disabled{% endif %}>Sync Now</button></form>
-  </div>
-</section>
+<div class="page-head"><h1>Overview</h1>
+  {% if accounts %}<form method="post" action="{{ url_for('sync') }}">{{ token() }}<button class="btn primary"{% if bridge.syncing %} disabled{% endif %}>{{ 'Syncing…' if bridge.syncing else 'Sync now' }}</button></form>{% endif %}</div>
 
 {% if bridge.blocked %}
-<section class="problems">
-  <h2>Not syncing</h2>
-  <p>{{ bridge.blocked }}</p>
-  {% if bridge.blocked.accept %}
-  <form method="post" action="{{ url_for('sync') }}">{{ token() }}<input type="hidden" name="accept" value="{{ bridge.blocked.accept }}"><button>Continue</button></form>
-  {% endif %}
-</section>
+<section class="card issues"><h2>{{ icon('alert') }}Not syncing</h2>
+  <ul><li><span>{{ bridge.blocked }}</span>{% if bridge.blocked.accept %}<form method="post" action="{{ url_for('sync') }}">{{ token() }}<input type="hidden" name="accept" value="{{ bridge.blocked.accept }}"><button class="btn small">Continue</button></form>{% endif %}</li></ul></section>
 {% elif last.problems %}
-<section class="problems">
-  <h2>Needs attention</h2>
-  <ul>{% for p in last.problems %}<li>{{ p }}</li>{% endfor %}</ul>
+<section class="card issues"><h2>{{ icon('alert') }}Needs attention</h2>
+  <ul>{% for p in last.problems %}<li><span>{{ p }}</span></li>{% endfor %}
   {% for id in last.unconfirmed or [] %}
-  <form method="post" action="{{ url_for('confirm', id=id) }}">{{ token() }}
-    <p>{{ names.get(id, id) }} returned nothing where it had events or contacts before. If it really is empty now, its files in the vault can go. If it is only unreachable, wait.</p>
-    <button class="danger">Delete {{ names.get(id, id) }}'s files</button></form>
-  {% endfor %}
-</section>
+  <li><span>{{ names.get(id, id) }} returned nothing where it had events or contacts before. If it really is empty now, its files in the vault can go. If it is only unreachable, wait.</span>
+    <form method="post" action="{{ url_for('confirm', id=id) }}">{{ token() }}<button class="btn small danger">Delete its files</button></form></li>
+  {% endfor %}</ul></section>
 {% endif %}
 
-<section>
-  <div class="row"><h2>Accounts</h2><a class="button" href="{{ url_for('choose_type') }}">Add account</a></div>
-  {% if accounts %}
-  <ul class="list">
-    {% for a in accounts %}
-    <li><a href="{{ url_for('account', id=a.id) }}"><strong>{{ a.folder }}</strong>
-      <span class="hint">{{ types[a.type] }}{% if a.ready %} · {% for ids, one in ((a.calendars, 'calendar'), (a.contacts, 'address book')) if ids is not none %}{{ ids|length }} {{ one }}{{ 's' if ids|length != 1 }}{{ ' · ' if not loop.last }}{% endfor %}{% endif %}</span>
-      {% if not a.ready %}<span class="kind deleted">choose what to include</span>{% endif %}</a></li>
-    {% endfor %}
-  </ul>
-  {% else %}<p class="hint">Add an account to bring its calendars and contacts into your vault.{% if many %} If Slate syncs only one folder of your vault, choose it in <a href="{{ url_for('settings') }}">Settings</a> first.{% endif %}</p>{% endif %}
-</section>
+{% if accounts %}
+<div class="stats three">
+  <div class="card tile"><span class="k">Last synced</span><span class="v words">{% if bridge.syncing %}Syncing…{% elif last.date %}{{ last.date|ago|capitalize }}{% else %}Not yet{% endif %}</span></div>
+  <div class="card tile"><span class="k">Events</span><span class="v">{{ last.events if last.events is defined else '–' }}</span></div>
+  <div class="card tile"><span class="k">Contacts</span><span class="v">{{ last.contacts if last.contacts is defined else '–' }}</span></div>
+</div>
+
+<div class="section-title">Accounts <a class="btn small" href="{{ url_for('choose_type') }}">{{ icon('plus') }}Add account</a></div>
+<div class="card rows">
+  {% for a in accounts %}
+  <a class="row" href="{{ url_for('account', id=a.id) }}">{{ badge_for(a.type, a.folder) }}
+    <span class="who"><span class="name">{{ a.folder }}{% if not a.ready %}<span class="tag warn">Choose what to include</span>{% endif %}</span>
+    <span class="meta">{{ types[a.type] }}{% if a.ready %}{% if a.calendars is not none %}{{ dot() }}{{ count(a.calendars|length, 'calendar') }}{% endif %}{% if a.contacts is not none %}{{ dot() }}{{ count(a.contacts|length, 'address book') }}{% endif %}{% endif %}</span></span>{{ icon('chevron') }}</a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card empty">{{ icon('link') }}<p>No accounts yet. Add one to bring its calendars and contacts into your vault.</p>
+  {% if many %}<p class="hint">If Slate syncs only one folder of your vault, choose it in <a href="{{ url_for('settings') }}">Settings</a> first.</p>{% endif %}
+  <a class="btn primary" href="{{ url_for('choose_type') }}">Add the first account</a></div>
+{% endif %}
 
 {% if recent %}
-<section>
-  <h2>Recent changes</h2>
-  <ul class="changes">{% for date, c in recent %}<li>{{ change(c) }}<time>{{ date|ago }}</time></li>{% endfor %}</ul>
-</section>
+<div class="section-title">Recent changes <a class="btn small" href="{{ url_for('activity') }}">All activity</a></div>
+<div class="card rows"><ul class="changes">{% for date, c in recent %}{{ change(c, date|ago) }}{% endfor %}</ul></div>
 {% endif %}
 <script nonce="{{ nonce }}">
   let was = {{ [bridge.syncing, bridge.activity[0].date if bridge.activity else None]|tojson }};
@@ -57,7 +50,7 @@
     try {
       const r = await fetch('/api/status');
       const s = await r.json();
-      if (s.syncing !== was[0] || s.runs !== was[1]) location.replace('/');
+      if (r.ok && (s.syncing !== was[0] || s.runs !== was[1])) location.replace('/');
     } catch {}
   }, 3000);
 </script>

@@ -1,43 +1,51 @@
 {% extends "base.html" %}
 {% from "_macros.html" import token with context %}
+{% from "_macros.html" import back, badge_for, dot, password %}
 {% block title %}{{ a.folder }} · Slate Bridge{% endblock %}
 {% block main %}
-<section>
-  <h1>{{ a.folder }}</h1>
-  <p class="hint">{{ types[a.type] }}{% if a.username %} · {{ a.username }}{% endif %} · <code>source: {{ a.id }}</code></p>
-  {% for t in trouble %}<p class="flash error">{{ t }}</p>{% endfor %}
-  <form method="post">{{ token() }}
+{{ back(url_for('home'), 'Overview') }}
+<div class="page-head who-head">{{ badge_for(a.type, a.folder) }}<div class="who"><h1>{{ a.folder }}</h1>
+  <p class="meta">{{ types[a.type] }}{% if a.username %}{{ dot() }}{{ a.username }}{% endif %}{{ dot() }}<code>source: {{ a.id }}</code></p></div></div>
+{% for t in trouble %}<p class="notice error">{{ t }}</p>{% endfor %}
+<form method="post">{{ token() }}
+  <div class="section-title">What to include</div>
+  <div class="card stack">
     {% for kind, label in (('calendars', 'Calendars'), ('contacts', 'Contacts')) %}
     {% set f = found[kind] %}
     {% if f is not none and (f.present or f.gone) %}
-    <fieldset><legend>{{ label }}</legend>
+    <fieldset class="ticks options"><legend class="k">{{ label }}</legend>
       <input type="hidden" name="has_{{ kind }}" value="1">
-      {% for c in f.present %}<label class="tick"><input type="checkbox" name="{{ kind }}" value="{{ c.id }}" {% if c.id in (a[kind] or []) %}checked{% endif %}> {{ c.title }}{% if c.note %} <span class="hint">{{ c.note }}</span>{% endif %}</label>{% endfor %}
-      {% for id in f.gone %}<label class="tick"><input type="checkbox" name="{{ kind }}" value="{{ id }}" checked> <span class="gone">Missing: {{ id }}</span></label>{% endfor %}
+      {% for c in f.present %}<label class="tick"><input type="checkbox" name="{{ kind }}" value="{{ c.id }}"{% if c.id in (a[kind] or []) %} checked{% endif %}><span>{{ c.title }}{% if c.note %}<small>{{ c.note }}</small>{% endif %}</span></label>{% endfor %}
+      {% for id in f.gone %}<label class="tick"><input type="checkbox" name="{{ kind }}" value="{{ id }}" checked><span class="missing">Missing: {{ id }}</span></label>{% endfor %}
       {% if f.gone %}<p class="hint">Nothing in this account is updated while a chosen one is missing. Untick it if it is gone for good.</p>{% endif %}
     </fieldset>
     {% endif %}
     {% endfor %}
     <p class="hint">Unticking one deletes its files from the vault at the next sync, except any you edited.</p>
-    <label>Folder <input name="folder" value="{{ a.folder }}" required><span class="hint">Files already written stay where they are.</span></label>
-    <label>Your email addresses <input name="addresses" value="{{ a.addresses|join(' ') }}" autocomplete="off"><span class="hint">Besides the account's own. You are left out of attendee lists by these.</span></label>
-    <button class="primary">Save and sync</button>
-  </form>
-</section>
-<section>
-  <h2>Sign-in</h2>
-  <form method="post" action="{{ url_for('sign_in_again', id=a.id) }}">{{ token() }}
-    {% if a.type in ('google', 'microsoft') %}<button>Sign in again</button>
-    {% elif a.type == 'feed' %}<label>New address <input name="url" autocomplete="off" required></label><button>Save</button>
-    {% else %}<label>New password <input type="password" name="password" autocomplete="new-password" required></label><button>Save</button>{% endif %}
-  </form>
-</section>
-<section>
-  <h2>Remove account</h2>
-  <form method="post" action="{{ url_for('remove', id=a.id) }}">{{ token() }}
-    <label class="tick"><input type="radio" name="files" value="keep" checked> Keep its files in the vault</label>
-    <label class="tick"><input type="radio" name="files" value="delete"> Delete its files, except any you edited</label>
-    <button class="danger">Remove account</button>
-  </form>
-</section>
+  </div>
+  <div class="section-title">Details</div>
+  <div class="card stack">
+    <label><span>Folder</span><input name="folder" value="{{ a.folder }}" required></label>
+    <p class="hint">Files already written stay where they are.</p>
+    <label><span>Your email addresses <small>· optional</small></span><input name="addresses" value="{{ a.addresses|join(' ') }}" autocomplete="off"></label>
+    <p class="hint">Besides the account's own. You are left out of attendee lists by these.</p>
+  </div>
+  <div class="actions-row"><button class="btn primary">Save and sync</button></div>
+</form>
+
+<div class="section-title">Sign-in</div>
+<form method="post" action="{{ url_for('sign_in_again', id=a.id) }}" class="card form-row">{{ token() }}
+  {% if a.type in ('google', 'microsoft') %}<button class="btn">Sign in again</button>
+  {% elif a.type == 'feed' %}<label><span>New address</span><input name="url" autocomplete="off" required></label><button class="btn">Save address</button>
+  {% else %}<label><span>New password</span>{{ password('password', 'new-password') }}</label><button class="btn">Save password</button>{% endif %}
+</form>
+
+<div class="section-title">Remove</div>
+<form method="post" action="{{ url_for('remove', id=a.id) }}" class="card stack">{{ token() }}
+  <fieldset class="ticks options"><legend class="k">Its files in the vault</legend>
+    <label class="tick"><input type="radio" name="files" value="keep" checked><span>Keep them</span></label>
+    <label class="tick"><input type="radio" name="files" value="delete"><span>Delete them<small>Except any you edited.</small></span></label>
+  </fieldset>
+  <div class="actions-row"><button class="btn danger">Remove account</button></div>
+</form>
 {% endblock %}

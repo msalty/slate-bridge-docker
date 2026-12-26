@@ -1,2 +1,4 @@
 {% extends "base.html" %}
-{% block main %}<section class="narrow"><p>{{ text }}</p></section>{% endblock %}
+{% block width %}narrow{% endblock %}
+{% block card %}<h1>{{ title or 'Slate Bridge' }}</h1><p>{{ text }}</p>{% endblock %}
+{% block main %}<h1>{{ title or 'Slate Bridge' }}</h1><div class="card"><p>{{ text }}</p></div>{% endblock %}

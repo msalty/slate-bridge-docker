@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_macros.html" import token with context %}
+{% from "_icons.html" import icon %}
+{% from "_macros.html" import avatar, back, count, dot %}
+{% block title %}{{ p.name }} · Slate Bridge{% endblock %}
+{% block main %}
+{{ back(url_for('everyone'), 'People') }}
+<div class="page-head who-head">{{ avatar(p.name) }}<div class="who"><h1>{{ p.name }}{% if p.stopped %}<span class="tag warn">Not syncing</span>{% endif %}</h1>
+  <p class="meta">{{ count(p.accounts, 'account') }}{{ dot() }}{% if p.last.date %}synced {{ p.last.date|ago }}{% else %}not synced yet{% endif %}</p></div></div>
+{% if p.vault == 'missing' %}<section class="card issues"><h2>{{ icon('alert') }}No vault</h2>
+  <p>{{ p.name }} has no vault in Slate now. If they are gone for good, remove their setup.</p></section>
+{% elif p.vault == 'stranger' %}<section class="card issues"><h2>{{ icon('alert') }}A different vault</h2>
+  <p>{{ p.name }}'s vault is not the one these accounts were set up for: it was removed and made again, or restored. If {{ p.name }} is still the same person, keep their accounts. If not, remove them, or the first person's calendars go into the second one's vault.</p></section>
+{% elif p.blocked %}<section class="card issues"><h2>{{ icon('alert') }}Not syncing</h2>
+  <p>{{ p.name }}'s own Overview page says why, and what to do.</p></section>
+{% elif p.last.problems %}<section class="card issues"><h2>{{ icon('alert') }}{{ p.last.problems|length }} to look at</h2>
+  <p>{{ p.name }}'s own Overview page lists them.</p></section>{% endif %}
+
+<div class="section-title">Manage</div>
+<div class="card manage">
+  {% if p.vault == 'stranger' %}<div><p><b>Same person</b><span class="hint">Go on syncing these accounts into the vault that is there now.</span></p>
+    <form method="post" action="{{ url_for('change_person', name=p.name, what='keep') }}">{{ token() }}<button class="btn">Keep their accounts</button></form></div>{% endif %}
+  <div><p><b>Remove {{ p.name }}'s setup</b><span class="hint">Their accounts, sign-ins and settings here are deleted. Files already in their vault stay, and if {{ p.name }} sets up again, those have to be deleted first.</span></p>
+    <details class="sure"><summary class="btn danger">Remove…</summary>
+      <form method="post" action="{{ url_for('change_person', name=p.name, what='remove') }}">{{ token() }}<button class="btn solid-danger">Remove</button></form></details></div>
+</div>
+{% endblock %}

@@ -167,7 +167,8 @@ def test_nobody_sees_anybody_elses(browser, people):
     assert bob.send("/accounts/alice_work/sign-in", password="x").status_code == 404
     bob.send("/accounts/alice_work/remove", files="delete")
     assert people.get("alice").config.accounts
-    assert bob.get("/people").headers["Location"] == "/login"
+    for path in ("/people", "/people/alice", "/people/bob"):
+        assert bob.get(path).headers["Location"] == "/login"
     assert bob.send("/people/alice/remove").headers["Location"] == "/login" and people.get("alice")
 
 
@@ -178,8 +179,10 @@ def test_the_admin_sees_counts_and_not_contents(browser, people):
                                        "problems": ["Secret calendar: gone"], "unconfirmed": []}
     admin = browser("admin")
     page = admin.text("/")
-    assert "alice" in page and "1 account ·" in page and "1 to look at" in page
-    assert "Alice Work" not in page and "Secret" not in page
+    assert "alice" in page and "1 account<" in page and "1 to look at" in page
+    page += admin.text("/people/alice")
+    assert page.count("1 to look at") == 2 and "Alice Work" not in page and "Secret" not in page
+    assert admin.get("/people/bob").status_code == 404
     for path in ("/activity", "/settings", "/accounts/add", "/accounts/alice_work"):
         assert admin.get(path).headers["Location"] == "/people"
     assert admin.get("/api/status").status_code == 401
@@ -251,10 +254,11 @@ def test_a_name_given_to_somebody_else(browser, people, vaults, engine, monkeypa
     assert "failure" in bridge.sync({"manual"}) and not list((vaults / "alice").iterdir())
     assert "Home" not in browser("alice").get("/").get_data(as_text=True)
     admin = browser("admin")
-    assert "still the same person" in admin.text("/")
+    assert "not the one these accounts were set up for" in admin.text("/")
+    assert "still the same person" in admin.text("/people/alice")
     admin.send("/people/alice/remove")
     assert people.get("alice") is None and not p.config.state.exists()
-    assert browser("alice").text("/").count("Add an account")
+    assert browser("alice").text("/").count("No accounts yet")
 
 
 def test_a_restored_vault_is_known_by_its_files(people, vaults, engine, monkeypatch):

@@ -113,7 +113,7 @@ def create_app(people: One | Everyone, password_hash: str, cli_token: str, publi
                 return redirect(url_for("everyone" if who == ADMIN and many else "login"))
             if many and not admin and g.person.bridge.whose() != "ours":
                 session.clear()
-                return render_template("message.html", text="Your vault here is gone or is not the one these accounts "
+                return render_template("message.html", title="Not your vault?", text="Your vault here is gone or is not the one these accounts "
                                        "were set up for. Ask whoever runs this server to look at Slate Bridge."), 403
             if request.method == "POST" and not secrets.compare_digest(
                     session.get("csrf", "").encode(), request.form.get("csrf", "").encode()):
@@ -240,9 +240,21 @@ def create_app(people: One | Everyone, password_hash: str, cli_token: str, publi
     def everyone():
         if not many:
             abort(404)
-        return render_template("people.html", rows=[
-            {"name": p.name, "accounts": len(p.config.accounts), "last": p.bridge.last, "vault": p.bridge.whose(),
-             "blocked": bool(p.bridge.blocked)} for p in people.all()])
+        return render_template("people.html", rows=[seen(p) for p in people.all()])
+
+    def seen(p) -> dict:
+        """What the admin sees of somebody: counts, and whether it works."""
+        vault, blocked = p.bridge.whose(), bool(p.bridge.blocked)
+        return {"name": p.name, "accounts": len(p.config.accounts), "last": p.bridge.last, "vault": vault,
+                "blocked": blocked, "stopped": blocked or vault != "ours"}
+
+    @app.get("/people/<name>")
+    @admin_only
+    def person(name):
+        p = many and people.get(name)
+        if not p:
+            abort(404)
+        return render_template("person.html", p=seen(p))
 
     @app.post("/people/<name>/<what>")
     @admin_only
@@ -466,13 +478,13 @@ def create_app(people: One | Everyone, password_hash: str, cli_token: str, publi
         if many and not here:
             # A link somebody else began must not tie this Google account to
             # them: whoever began it brings the address back themselves.
-            return render_template("message.html", text="Almost done. Copy this page's whole address and paste it into "
+            return render_template("message.html", title="One more step", text="Almost done. Copy this page's whole address and paste it into "
                                    "Slate Bridge, on the page where you began.")
         sign_ins.take(id)
         page = finish(s, s["flow"].finish(code))
         # At 127.0.0.1 the browser may not be signed in to this page.
         return redirect(page) if here else render_template(
-            "message.html", text="Signed in. Go back to Slate Bridge's page and open the account there.")
+            "message.html", title="Signed in", text="Signed in. Go back to Slate Bridge's page and open the account there.")
 
     @app.post("/sign-in/<flow>/paste")
     @signed_in
