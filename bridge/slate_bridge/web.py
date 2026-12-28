@@ -151,13 +151,15 @@ def create_app(people: One | Everyone, password_hash: str, cli_token: str, publi
         r.headers["X-Content-Type-Options"] = "nosniff"
         r.headers["Referrer-Policy"] = "no-referrer"
         if request.endpoint != "static":
-            r.headers["Cache-Control"] = "no-store"
+            r.headers.setdefault("Cache-Control", "no-store")
         return r
 
     @app.context_processor
     def shared():
-        return {"csrf": session.get("csrf", ""), "version": VERSION, "types": TYPES, "nonce": g.get("nonce", ""),
-                "who": whoever(), "many": many, "admin": many and whoever() == ADMIN}
+        who = whoever()
+        return {"my_photo": photo_url("my_photo", who) if many and who and who != ADMIN else None,
+                "csrf": session.get("csrf", ""), "version": VERSION, "types": TYPES, "nonce": g.get("nonce", ""),
+                "who": who, "many": many, "admin": many and who == ADMIN}
 
     @app.template_filter("when")
     def when(iso: str) -> str:
@@ -233,6 +235,33 @@ def create_app(people: One | Everyone, password_hash: str, cli_token: str, publi
         return render_template("home.html", bridge=bridge, last=bridge.last, accounts=config.accounts, recent=recent,
                                names={a["id"]: a["folder"] for a in config.accounts})
 
+    # --- Photos, which are Slate's: your own, and everyone's for the admin
+
+    def photo_url(page: str, who: str, **about) -> str | None:
+        # A new photo is a new address, so a browser may keep each one.
+        found = people.photo(who)
+        return url_for(page, v=found[1], **about) if found else None
+
+    def send_photo(name: str) -> Response:
+        found = people.photo(name) if many else None
+        try:
+            raw = found[0].read_bytes() if found else abort(404)
+        except OSError:  # taken away just now
+            abort(404)
+        return Response(raw, mimetype="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
+
+    @app.get("/photo")
+    @signed_in
+    def my_photo():
+        return send_photo(g.person.name)
+
+    @app.get("/people/<name>/photo")
+    @admin_only
+    def their_photo(name):
+        if not many or not people.get(name):
+            abort(404)
+        return send_photo(name)
+
     # --- Everyone, for whoever runs the server
 
     @app.get("/people")
@@ -243,9 +272,11 @@ def create_app(people: One | Everyone, password_hash: str, cli_token: str, publi
         return render_template("people.html", rows=[seen(p) for p in people.all()])
 
     def seen(p) -> dict:
-        """What the admin sees of somebody: counts, and whether it works."""
+        """What the admin sees of somebody: counts, whether it works, and
+        their photo, which Slate shows its admin too."""
         vault, blocked = p.bridge.whose(), bool(p.bridge.blocked)
-        return {"name": p.name, "accounts": len(p.config.accounts), "last": p.bridge.last, "vault": vault,
+        return {"name": p.name, "photo": photo_url("their_photo", p.name, name=p.name),
+                "accounts": len(p.config.accounts), "last": p.bridge.last, "vault": vault,
                 "blocked": blocked, "stopped": blocked or vault != "ours"}
 
     @app.get("/people/<name>")

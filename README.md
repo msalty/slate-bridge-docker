@@ -73,6 +73,11 @@ same `PUID` and `PGID`.
 - **The admin** signs in as `admin` with the bridge's `ADMIN_PASSWORD`, and sees
   who uses it and whether their sync works, but not which calendars or contacts
   they have.
+- **Photos** set in Slate show here too, if its `/config/photos` is mounted
+  read-only at `/photos`, as in `compose.slate.yaml`. You see your own, and the
+  admin sees everyone's. Make the folder first if nobody has a photo yet, owned
+  by `PUID`: one that Docker makes is root's, and Slate can't save photos in it.
+  Never mount the rest of `/config`, which has password hashes and keys.
 - **Vault folders:** somebody whose Slate syncs a folder such as `Work` enters
   it under Settings before adding an account.
 - **When a user is removed in Slate**, their sync stops. If the name is later
@@ -173,6 +178,7 @@ The container itself takes:
 | Volume | Holds |
 | --- | --- |
 | `/vault` | Your vault, or Slate's, with a folder for each user |
+| `/photos` | Optional, read-only: Slate's `/config/photos` |
 | `/state` | Settings, sign-ins, history, and the record of files written. Back it up: without it the bridge no longer knows its own files |
 
 ### What it keeps

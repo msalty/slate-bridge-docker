@@ -1,8 +1,10 @@
 # Slate and Slate Bridge side by side, for everyone who has a vault in Slate.
 # People sign in to the bridge with their Slate name and password. Put a
 # password of at least 12 characters in admin-password.txt beside this file:
-# it is the admin's, for both.
+# it is the admin's, for both. Then make the folder for Slate's photos, as the
+# user with PUID's number, so that Slate can write to it:
 #
+#   mkdir -p data/config/photos
 #   docker compose -f compose.slate.yaml up -d
 #
 # Slate is at port 8080 and belongs behind an HTTPS proxy (see its own
@@ -45,6 +47,15 @@ services:
     volumes:
       - ./data/vault:/vault
       - ./data/bridge:/state
+      # People's photos from Slate, and nothing else of its /config, which has
+      # passwords' hashes and keys. Docker must not make this folder: it would
+      # be root's, and Slate could not save a photo in it.
+      - type: bind
+        source: ./data/config/photos
+        target: /photos
+        read_only: true
+        bind:
+          create_host_path: false
 
 secrets:
   admin:

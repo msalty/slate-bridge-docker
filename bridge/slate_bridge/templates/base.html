@@ -27,7 +27,7 @@
     <a class="side-row" href="{{ url_for(page) }}"{% if at == page %} aria-current="page"{% endif %}>{{ icon(sign) }}<span>{{ label }}</span></a>
     {% endfor %}
     <div class="side-foot">
-      {% if who and not admin %}<p class="side-me">{{ avatar(who) }}<span>{{ who }}</span></p>{% endif %}
+      {% if who and not admin %}<p class="side-me">{{ avatar(who, my_photo) }}<span>{{ who }}</span></p>{% endif %}
       <form method="post" action="{{ url_for('logout') }}">{{ token() }}<button class="side-row sign-out">Sign out</button></form>
     </div>
   </nav>

@@ -18,7 +18,8 @@ msalty/slate-bridge-mac, in a repository of its own. The file format is
   `bridge/slate_bridge/engine.py`) is a contract: change both sides together
   and bump its `version`.
 - Beside Slate (`SLATE_SERVER`), nobody reaches another person's accounts,
-  settings or vault, and the admin sees counts only. In `web.py`, `config` and
+  settings or vault, and the admin sees counts and
+  Slate's photos only. In `web.py`, `config` and
   `bridge` are the signed-in person's; `people.py` says whose vault is whose.
 - The pages look like Slate's admin: `static/slate.css` is a copy of its
   stylesheet, never edited here. The bridge's own rules go in `bridge.css`.
