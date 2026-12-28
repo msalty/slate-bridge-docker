@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import re
 import shutil
 import threading
@@ -152,7 +153,8 @@ class One:
 class Everyone:
     """Slate's users, each from their first sign-in here."""
 
-    def __init__(self, state: Path, vaults: Path, slate: Slate, need_mount: bool = True):
+    def __init__(self, state: Path, vaults: Path, slate: Slate, need_mount: bool = True, photos: Path | None = None):
+        self.photos = photos
         self.root, self.vaults, self.slate, self.need_mount = state / "users", vaults, slate, need_mount
         self._lock = threading.Lock()
         self._running = False
@@ -170,6 +172,18 @@ class Everyone:
     def get(self, name: str = "") -> Person | None:
         with self._lock:
             return self._all.get(name)
+
+    def photo(self, name: str) -> tuple[Path, str] | None:
+        """Somebody's photo in Slate and its version, if Slate's photos folder
+        is mounted and they have one."""
+        if not self.photos or not NAME.fullmatch(name):
+            return None
+        path = self.photos / f"{name}.jpg"
+        try:
+            version = f"{path.stat().st_mtime_ns:x}"
+        except OSError:
+            return None
+        return (path, version) if path.is_file() and os.access(path, os.R_OK) else None
 
     def all(self) -> list[Person]:
         with self._lock:

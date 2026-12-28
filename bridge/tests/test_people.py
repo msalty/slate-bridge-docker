@@ -1,6 +1,7 @@
 """Several people, beside Slate's own container."""
 
 import base64
+import os
 import re
 import shutil
 import threading
@@ -329,3 +330,35 @@ def test_the_command_line_names_a_user(app, people):
     assert c.post("/cli/sync", headers=me).status_code == 404
     assert c.post("/cli/sync?user=bob", headers=me).status_code == 404
     assert c.get("/cli/dump/nope/contacts?user=alice", headers=me).status_code == 404
+
+
+# --- Photos
+
+def test_photos_are_slates_and_only_the_admin_sees_other_peoples(browser, people, tmp_path):
+    def shown(b, page):
+        found = re.search(r'<img src="([^"]+)"', b.text(page))
+        return found and found[1].replace("&amp;", "&")
+
+    alice, bob, admin = browser("alice"), browser("bob"), browser("admin")
+    assert not shown(alice, "/")  # nothing is mounted
+    assert alice.get("/photo").status_code == 404
+    people.photos = tmp_path / "photos"
+    assert not shown(alice, "/")
+    people.photos.mkdir()
+    (people.photos / "alice.jpg").write_bytes(b"alice's")
+    (people.photos / "carol.jpg").write_bytes(b"carol's")
+
+    r = alice.get(shown(alice, "/"))
+    assert (r.data, r.mimetype, r.headers["Cache-Control"]) == (b"alice's", "image/jpeg", "private, max-age=86400")
+    assert not shown(bob, "/")
+    assert bob.get("/photo").status_code == 404
+    assert bob.get("/people/alice/photo").status_code == 302
+    assert browser().get("/photo").status_code == 302
+    for page in ("/people", "/people/alice"):
+        assert admin.get(shown(admin, page)).data == b"alice's"
+    assert admin.get("/people/carol/photo").status_code == 404  # never signed in here
+    assert alice.get("/").headers["Cache-Control"] == "no-store"
+
+    before = shown(alice, "/")
+    os.utime(people.photos / "alice.jpg", (1, 1))
+    assert shown(alice, "/") != before

@@ -23,6 +23,7 @@ from .people import Everyone, One, Slate
 
 STATE = Path(os.environ.get("SLATE_BRIDGE_STATE", "/state"))
 VAULT = Path(os.environ.get("SLATE_BRIDGE_VAULT", "/vault"))
+PHOTOS = Path(os.environ.get("SLATE_BRIDGE_PHOTOS", "/photos"))  # Slate's, if mounted
 PORT = int(os.environ.get("SLATE_BRIDGE_PORT", "8787"))
 
 
@@ -38,7 +39,7 @@ def serve() -> None:
         STATE.chmod(0o700)  # it names people and holds sign-ins
         need_mount = os.environ.get("SLATE_BRIDGE_NEED_MOUNT", "yes") != "no"
         if slate := os.environ.get("SLATE_SERVER"):
-            people = Everyone(STATE, VAULT, Slate(slate), need_mount)
+            people = Everyone(STATE, VAULT, Slate(slate), need_mount, PHOTOS)
         else:
             config = Config(STATE)
             people = One(config, Bridge(config, VAULT, need_mount))

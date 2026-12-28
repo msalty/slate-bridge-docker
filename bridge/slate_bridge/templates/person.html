@@ -5,7 +5,7 @@
 {% block title %}{{ p.name }} · Slate Bridge{% endblock %}
 {% block main %}
 {{ back(url_for('everyone'), 'People') }}
-<div class="page-head who-head">{{ avatar(p.name) }}<div class="who"><h1>{{ p.name }}{% if p.stopped %}<span class="tag warn">Not syncing</span>{% endif %}</h1>
+<div class="page-head who-head">{{ avatar(p.name, p.photo) }}<div class="who"><h1>{{ p.name }}{% if p.stopped %}<span class="tag warn">Not syncing</span>{% endif %}</h1>
   <p class="meta">{{ count(p.accounts, 'account') }}{{ dot() }}{% if p.last.date %}synced {{ p.last.date|ago }}{% else %}not synced yet{% endif %}</p></div></div>
 {% if p.vault == 'missing' %}<section class="card issues"><h2>{{ icon('alert') }}No vault</h2>
   <p>{{ p.name }} has no vault in Slate now. If they are gone for good, remove their setup.</p></section>
